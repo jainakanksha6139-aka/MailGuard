@@ -1,12 +1,9 @@
-!pip install pypdf -q
-
-import threading
+import os
 import io
 from pypdf import PdfReader
 from flask import Flask, request, jsonify, render_template_string
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.naive_bayes import MultinomialNB
-from google.colab.output import eval_js
 
 # 1. 3-Class ML Model Setup (0 = Safe, 1 = Organization, 2 = Spam)
 emails = [
@@ -74,7 +71,6 @@ HTML_TEMPLATE = """
 <body class="antialiased">
     <canvas id="bg-canvas"></canvas>
 
-    <!-- Sticky Navbar -->
     <nav class="sticky top-0 z-50 backdrop-blur-md bg-[#050814]/80 border-b border-sky-500/20">
         <div class="max-w-7xl mx-auto px-6 py-3.5 flex justify-between items-center">
             <a href="#home" class="flex items-center gap-2 text-lg font-bold text-white tracking-wide">
@@ -93,8 +89,6 @@ HTML_TEMPLATE = """
     </nav>
 
     <div class="content-wrapper max-w-7xl mx-auto px-4 md:px-8">
-
-        <!-- SECTION 1: HOME (3-Panel Dynamic Dashboard) -->
         <section id="home" class="pt-10 pb-16">
             <div class="text-center mb-8">
                 <p class="text-[11px] uppercase tracking-widest text-sky-400 font-semibold mb-1">AI Powered Email Security</p>
@@ -104,7 +98,6 @@ HTML_TEMPLATE = """
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                <!-- PANEL 1: Real Time Classification -->
                 <div class="lg:col-span-4 glass-panel rounded-2xl p-5 flex flex-col justify-between">
                     <div>
                         <div class="flex justify-between items-center mb-4">
@@ -140,7 +133,6 @@ HTML_TEMPLATE = """
                     </div>
                 </div>
 
-                <!-- PANEL 2: Category Breakdown & Metrics -->
                 <div class="lg:col-span-4 glass-panel rounded-2xl p-5 flex flex-col justify-between">
                     <div class="flex justify-between items-center mb-3">
                         <h2 class="text-xs font-semibold text-slate-300 tracking-wide">Classification Breakdown</h2>
@@ -178,7 +170,6 @@ HTML_TEMPLATE = """
                     </div>
                 </div>
 
-                <!-- PANEL 3: Sample Analysis -->
                 <div class="lg:col-span-4 glass-panel rounded-2xl p-5 flex flex-col justify-between">
                     <div>
                         <div class="flex justify-between items-center mb-3">
@@ -190,7 +181,7 @@ HTML_TEMPLATE = """
                         <div class="bg-white text-slate-800 rounded-xl p-3.5 shadow-inner text-[11px] leading-relaxed mb-4 max-h-36 overflow-y-auto">
                             <p class="font-bold text-slate-900 mb-1.5 border-b border-slate-200 pb-1">Open Email Analysis</p>
                             <p id="topHighlightedText">
-                                Quarterly townhall <span class="highlight-org">meeting</span> invite from <span class="highlight-org">HR</span> Department.
+                                Quarterly townhall <span class="highlight-org">meeting</span> invite from <span class="highlight-org">HR</span> Department. 
                                 Your <span class="highlight-org">invoice</span> and <span class="highlight-org">digest</span> are attached.
                             </p>
                         </div>
@@ -208,7 +199,6 @@ HTML_TEMPLATE = """
             </div>
         </section>
 
-        <!-- SECTION 2: EMAIL ANALYZER (Text + PDF Upload) -->
         <section id="analyzer" class="py-12 scroll-mt-16">
             <div class="glass-panel rounded-2xl p-6 md:p-8 max-w-4xl mx-auto">
                 <div class="mb-5">
@@ -217,24 +207,22 @@ HTML_TEMPLATE = """
                     <p class="text-xs text-slate-400 mt-1">Email text paste karein ya seedha <strong>.pdf</strong> file upload karein.</p>
                 </div>
 
-                <textarea id="emailInput" rows="4"
+                <textarea id="emailInput" rows="4" 
                     class="w-full p-4 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:border-sky-500 placeholder-slate-500"
                     placeholder="Paste email text here..."></textarea>
 
-                <!-- PDF Upload + Analyze Buttons -->
                 <div class="flex flex-col sm:flex-row justify-between items-center gap-3 mt-4">
                     <label class="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-sky-300 cursor-pointer transition w-full sm:w-auto justify-center">
                         <span>📄 Upload Email PDF</span>
                         <input type="file" id="pdfInput" accept=".pdf" class="hidden" onchange="analyzePDF()">
                     </label>
 
-                    <button onclick="analyzeEmail()"
+                    <button onclick="analyzeEmail()" 
                         class="px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition cursor-pointer shadow-[0_0_15px_rgba(56,189,248,0.3)] w-full sm:w-auto">
                         Analyze Text
                     </button>
                 </div>
 
-                <!-- Result Box -->
                 <div id="resultBox" class="hidden mt-6 p-5 rounded-xl bg-slate-900/80 border border-slate-700/80">
                     <div class="flex justify-between items-center mb-3">
                         <span class="text-xs text-slate-400">Detection Result:</span>
@@ -255,7 +243,6 @@ HTML_TEMPLATE = """
             </div>
         </section>
 
-        <!-- SECTION 3: FEATURES -->
         <section id="features" class="py-12 scroll-mt-16">
             <div class="text-center mb-8">
                 <p class="text-[11px] uppercase tracking-widest text-sky-400 font-semibold">Capabilities</p>
@@ -280,13 +267,12 @@ HTML_TEMPLATE = """
             </div>
         </section>
 
-        <!-- SECTION 4: ABOUT -->
         <section id="about" class="py-12 pb-20 scroll-mt-16">
             <div class="glass-panel rounded-2xl p-6 md:p-8 text-center max-w-4xl mx-auto">
                 <p class="text-[11px] uppercase tracking-widest text-sky-400 font-semibold mb-1">About Project</p>
                 <h2 class="text-2xl font-bold text-white mb-3">MailGuard MLOps</h2>
                 <p class="text-xs md:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto">
-                    MailGuard is an AI-powered Email Classification system built with Python, Scikit-Learn, and Flask.
+                    MailGuard is an AI-powered Email Classification system built with Python, Scikit-Learn, and Flask. 
                     It separates malicious Spam from legitimate Organization-based updates and Safe emails.
                 </p>
             </div>
@@ -294,7 +280,6 @@ HTML_TEMPLATE = """
     </div>
 
     <script>
-        // 1. Background Particles
         const canvas = document.getElementById('bg-canvas');
         const ctx = canvas.getContext('2d');
         let width, height;
@@ -329,7 +314,6 @@ HTML_TEMPLATE = """
         }
         animate();
 
-        // 2. Wave Chart
         const waveCtx = document.getElementById('waveChart').getContext('2d');
         const gradient = waveCtx.createLinearGradient(0, 0, 0, 140);
         gradient.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
@@ -349,14 +333,12 @@ HTML_TEMPLATE = """
             }
         });
 
-        // 3. Ring Chart
         const ringChart = new Chart(document.getElementById('ringChart'), {
             type: 'doughnut',
             data: { datasets: [{ data: [10, 80, 10], backgroundColor: ['#f43f5e', '#f59e0b', '#10b981'], borderWidth: 0 }] },
             options: { cutout: '80%', plugins: { legend: { display: false } } }
         });
 
-        // 4. Common UI Update Function
         function updateDashboardUI(data, text) {
             const cat = data.category;
             const conf = data.confidence;
@@ -424,7 +406,6 @@ HTML_TEMPLATE = """
             waveChart.update();
         }
 
-        // 5. Text Analysis
         async function analyzeEmail() {
             const text = document.getElementById('emailInput').value;
             if (!text.trim()) return;
@@ -437,7 +418,6 @@ HTML_TEMPLATE = """
             updateDashboardUI(data, text);
         }
 
-        // 6. PDF Analysis
         async function analyzePDF() {
             const fileInput = document.getElementById('pdfInput');
             if (!fileInput.files.length) return;
@@ -450,7 +430,7 @@ HTML_TEMPLATE = """
             });
             const data = await res.json();
             if (data.error) { alert(data.error); return; }
-
+            
             document.getElementById('emailInput').value = data.extracted_text;
             updateDashboardUI(data, data.extracted_text);
         }
@@ -490,11 +470,11 @@ def predict_pdf():
     extracted_text = " ".join([page.extract_text() or "" for page in reader.pages]).strip()
     if not extracted_text:
         return jsonify({'error': 'PDF mein se text extract nahi ho paya (shayad ye scanned image hai).'})
-
+    
     result = classify_text(extracted_text)
     result['extracted_text'] = extracted_text
     return jsonify(result)
 
-threading.Thread(target=lambda: app.run(port=5007, use_reloader=False)).start()
-print("Open Dashboard:")
-print(eval_js("google.colab.kernel.proxyPort(5007)"))
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
